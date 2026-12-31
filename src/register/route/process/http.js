@@ -3,19 +3,18 @@ import { buildParamsWithTraceContext } from '../lib/traceContext.js'
 import { markAnswerAsAnError } from '../cache/lib/cachedAnswer.js'
 import { httpStatusOfThrownErrorCode } from './errorStatus.js'
 import { errorAnswerBodyOf } from './errorAnswer.js'
+import { findTheUserOfTheRoute } from '../limitedSessions/index.js'
 
 export default async ({
   servableArguments,
   extra = {},
   routeParametersReader,
-  options: {
-    handler,
-    requireUser = false, //#TODO: add requireUserKeys https://docs.parseplatform.org/cloudcode/guide/#cloud-functions
-    requireStepUp = false
-  },
+  options,
   request,
   response,
   next }) => {
+  // `requireUser` is read with the user (limitedSessions/). #TODO: add requireUserKeys https://docs.parseplatform.org/cloudcode/guide/#cloud-functions
+  const { handler, requireStepUp = false } = options
   try {
     // The query string read as the route declares it (parameters/index.js): a value that cannot be read throws a 400
     // here, before anything else runs. Without a reader (a caller of this function that predates it), Express's query.
@@ -39,15 +38,16 @@ export default async ({
         })
         : {}
 
-    const { userResolver } = _servableArguments
-    let user
-    if (userResolver) {
-      user = await userResolver({ request })
-    }
+    const params = buildParamsWithTraceContext({
+      query: _request.query,
+      headers: _request.headers,
+    })
 
-    if (requireUser && !user) {
-      throw { code: 209, message: "invalid session token" }
-    }
+    // The user, unless their session is limited and this route is not open to it (limitedSessions/index.js): the handler then gets none, nor through the
+    // resolver it is handed. A route that requires one refuses here (209).
+    const { user, sessionScope, gatedUserResolver } = await findTheUserOfTheRoute({
+      options, userResolver: _servableArguments.userResolver, nativeRequest: request, request: _request, params
+    })
 
     // Independent from requireUser above, and checked after it - a route can't require step-up
     // from a request that isn't even authenticated. 449 ("Retry With") is distinct from 209 on
@@ -61,11 +61,6 @@ export default async ({
       }
     }
 
-    const params = buildParamsWithTraceContext({
-      query: _request.query,
-      headers: _request.headers,
-    })
-
     const result = await handler({
       user,
       request: _request,
@@ -74,6 +69,8 @@ export default async ({
       next,
       native,
       ..._servableArguments,
+      ...(gatedUserResolver ? { userResolver: gatedUserResolver } : {}),
+      sessionScope,
       ...extra
     })
 

@@ -2,19 +2,18 @@ import requestAdapter from '../../adapters/request.js'
 import { buildParamsWithTraceContext } from '../../lib/traceContext.js'
 import { httpStatusOfThrownErrorCode } from '../../process/errorStatus.js'
 import { errorAnswerBodyOf } from '../../process/errorAnswer.js'
+import { findTheUserOfTheRoute } from '../../limitedSessions/index.js'
 
 export default async ({
   servableArguments,
   extra = {},
   routeParametersReader,
-  options: {
-    handler,
-    requireUser = false, //#TODO: add requireUserKeys https://docs.parseplatform.org/cloudcode/guide/#cloud-functions
-    requireStepUp = false
-  },
+  options,
   request,
   response,
   next }) => {
+  // `requireUser` is read with the user (limitedSessions/). #TODO: add requireUserKeys https://docs.parseplatform.org/cloudcode/guide/#cloud-functions
+  const { handler, requireStepUp = false } = options
   try {
     // throw { code: 209, message: "invalid session token" }
     // The query string read as the route declares it (parameters/index.js): a value that cannot be read throws a 400
@@ -35,11 +34,15 @@ export default async ({
       native
     })
 
-    const { userResolver } = _servableArguments
-    const user = await userResolver({ request })
-    if (requireUser && !user) {
-      throw { code: 209, message: "invalid session token" }
-    }
+    const params = buildParamsWithTraceContext({
+      query: _request.query,
+      headers: _request.headers,
+    })
+
+    // As process/http.js: nobody for a limited session this route is not open to (limitedSessions/index.js).
+    const { user, sessionScope, gatedUserResolver } = await findTheUserOfTheRoute({
+      options, userResolver: _servableArguments.userResolver, nativeRequest: request, request: _request, params
+    })
 
     // See process/http.js's identical check for why this is 449, not 209.
     if (requireStepUp && user) {
@@ -49,11 +52,6 @@ export default async ({
       }
     }
 
-    const params = buildParamsWithTraceContext({
-      query: _request.query,
-      headers: _request.headers,
-    })
-
     const result = await handler({
       user,
       request: _request,
@@ -62,6 +60,8 @@ export default async ({
       next,
       native,
       ..._servableArguments,
+      ...(gatedUserResolver ? { userResolver: gatedUserResolver } : {}),
+      sessionScope,
       ...extra
     })
 

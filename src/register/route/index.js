@@ -9,6 +9,7 @@ import engineOptionsFrom, { routeCacheBypassSecretFrom } from '../../options/ind
 import { createRouteParametersReader, recordDefinedRouteParameters, recordUndeclaredRoute, reportTheRouteParametersSummarySoon, undeclaredParameterRoutes } from './parameters/index.js'
 import { reportTheUndeclaredParameterRoutesSoon } from './parameters/bootReport.js'
 import { routeDurationMiddlewareOf } from './duration/index.js'
+import { reportTheRouteThatStaysClosed } from './limitedSessions/index.js'
 
 /**
  * @param {unknown} method
@@ -94,6 +95,7 @@ export default ({ servableConfig }) => {
       isBodyParsed: doesRouteParseAJsonBody({ method, hasFiles: Boolean(options.files) }),
       routeName,
     })
+    reportTheRouteThatStaysClosed({ options, routeName })
     let doesSeemToReadParameters = false
     if (!routeParametersReader.isDeclared) {
       const undeclaredRoute = recordUndeclaredRoute({ routeName, handler })

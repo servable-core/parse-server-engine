@@ -105,3 +105,17 @@ Design: `.docs/technical/ssr-reader-address-design-2026-11-27.md` (workspace roo
   library's own default); a handler reads `request.readerAddress` (`adapters/request.js`).
 - The format is pinned by a shared test vector, asserted here and in web/main's signer
   (`web/main/@servable/nextjs/routes/lib/readerAddress.test.js`). Tests: `tests/unit/readerAddress.test.js`.
+
+## Limited sessions (2026-12-31, owner's Q940 a; not published yet)
+
+A `_Session` row may carry a `scope` (`{ kind, publicationId }`, `@servable/server` `src/lib/auth/sessionScope.js`): opened for one purpose, on a creator's
+own domain. **Closed by default** (`src/register/route/limitedSessions/index.js`): both kinds of route (`process/http.js`, `verbs/function/processFunction.js`)
+hand such a session no user, and `requireUser` answers 209 with `refusalCode: 'limitedSession'`.
+
+- A route opens itself with `isOpenToLimitedSessions: true` and exactly one of `scopeOfRequest({ request, params, sessionScope })`, what the request is about,
+  read from what the handler itself acts on, or `isAboutTheSessionItself: true`. A mismatch, nothing answered or an error: no user.
+- The handler gets `sessionScope`, and its `userResolver` goes through the same door.
+- **Parse's own doors** (REST, GraphQL, live queries) refuse these sessions: `src/patches/refuseLimitedSessions.js` replaces `getAuthForSessionToken`.
+- `Servable.App.LimitedSessions.areEnforced()` is true only with this engine and this server together; an app opens no limited session without it.
+- **Going back to an older engine makes every limited row a full session**: delete the `_Session` rows with a `scope` first.
+- Tests: `tests/unit/limitedSessions.test.js`, among them every route backend/main declares, through both entry points.

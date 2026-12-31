@@ -17,5 +17,9 @@ export function installTheEnginePatches({ engineOptions }: {
         isInstalled: boolean;
         reason?: string;
     };
+    limitedSessionsRefusal: {
+        isInstalled: boolean;
+        reason?: string;
+    };
 }>;
 export default installTheEnginePatches;

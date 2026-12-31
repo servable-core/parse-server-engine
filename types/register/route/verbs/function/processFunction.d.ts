@@ -1,12 +1,8 @@
-declare function _default({ servableArguments, extra, routeParametersReader, options: { handler, requireUser, requireStepUp }, request, response, next }: {
+declare function _default({ servableArguments, extra, routeParametersReader, options, request, response, next }: {
     servableArguments: any;
     extra?: {};
     routeParametersReader: any;
-    options: {
-        handler: any;
-        requireUser?: boolean;
-        requireStepUp?: boolean;
-    };
+    options: any;
     request: any;
     response: any;
     next: any;

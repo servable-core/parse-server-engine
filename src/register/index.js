@@ -8,6 +8,7 @@ import createObject from './object/index.js'
 import createTyped from './typed/index.js'
 import createIndexes, { adapterResolverFor } from '../indexes/index.js'
 import { createSessionInvalidations } from '../sessionInvalidations/index.js'
+import { enforcementOfTheEngine } from '../patches/refuseLimitedSessions.js'
 
 ParseServer.S3Adapter
 
@@ -46,6 +47,9 @@ export default async ({ servableConfig }) => {
     SessionInvalidations: createSessionInvalidations({
       applicationIdOf: () => /** @type {any} */ (globalThis).Parse?.applicationId ?? servableConfig?.envs?.appID,
     }),
+    // Whether this engine holds a limited session to its scope: the routes' door (route/limitedSessions/) comes with this version, Parse's own doors
+    // once the patch is installed. @servable/server adds its part (`areEnforced`).
+    LimitedSessions: { enforcementOfTheEngine },
   })
 }
 

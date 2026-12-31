@@ -83,13 +83,14 @@ declare function _default({ servableConfig }: {
         query: (className: string) => any;
     };
     Indexes: {
-        ensure: ({ className, name, keys, isUnique, isSparse, partialFilter, fieldTypes }: {
+        ensure: ({ className, name, keys, isUnique, isSparse, partialFilter, fieldTypes, expireAfterSeconds }: {
             className: string;
             name: string;
             keys: Record<string, 1 | -1>;
             isUnique?: boolean;
             isSparse?: boolean;
             partialFilter?: Record<string, any>;
+            expireAfterSeconds?: number;
             fieldTypes?: Record<string, any>;
         }) => Promise<{
             isEnsured: boolean;
@@ -104,6 +105,15 @@ declare function _default({ servableConfig }: {
             reason?: string;
             unsubscribe: () => void;
         }>;
+    };
+    LimitedSessions: {
+        enforcementOfTheEngine: () => {
+            isEnforced: boolean;
+            reason?: undefined;
+        } | {
+            isEnforced: boolean;
+            reason: string;
+        };
     };
     Utils: typeof import("./parse/utils/index.js");
 }>;
