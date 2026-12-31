@@ -3,13 +3,14 @@ export function createIndexes({ resolveAdapter, loadTransformKey, declaredClasse
     loadTransformKey?: () => Promise<(className: string, fieldName: string, schema: any) => string>;
     declaredClasses?: () => any[] | null | undefined;
 }): {
-    ensure: ({ className, name, keys, isUnique, isSparse, partialFilter, fieldTypes }: {
+    ensure: ({ className, name, keys, isUnique, isSparse, partialFilter, fieldTypes, expireAfterSeconds }: {
         className: string;
         name: string;
         keys: Record<string, 1 | -1>;
         isUnique?: boolean;
         isSparse?: boolean;
         partialFilter?: Record<string, any>;
+        expireAfterSeconds?: number;
         fieldTypes?: Record<string, any>;
     }) => Promise<{
         isEnsured: boolean;

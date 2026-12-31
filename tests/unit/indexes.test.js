@@ -108,6 +108,12 @@ describe('an ensured index, as it reaches MongoDB', () => {
     expect(options).toEqual({ name: 'partial', background: true, unique: true, partialFilterExpression: { _p_target: { $exists: true }, $or: [{ _updated_at: { $gt: 0 } }, { status: 'live' }] } })
   })
 
+  test('deletes old rows only by a whole number of seconds, on one field', () => {
+    expect(problemsOfTheDeclaration({ keys: { expiresAt: 1 }, expireAfterSeconds: 0 })).toEqual([])
+    expect(problemsOfTheDeclaration({ keys: { expiresAt: 1 }, expireAfterSeconds: -1 })).toHaveLength(1)
+    expect(problemsOfTheDeclaration({ keys: { expiresAt: 1, user: 1 }, expireAfterSeconds: 0 })).toHaveLength(1)
+  })
+
   test('refuses what it cannot make, saying why', () => {
     expect(problemsOfTheDeclaration({ keys: {} })).toEqual(['`keys` names no field'])
     expect(problemsOfTheDeclaration({ keys: { a: 2 }, isUnique: 'yes', unique: true })).toEqual([

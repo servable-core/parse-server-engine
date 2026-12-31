@@ -25,7 +25,7 @@ export const problemsOfTheDeclaration = (declaration) => {
     return ['the declaration is not an object']
   }
   const problems = []
-  const { keys, isUnique, isSparse, partialFilter, fieldTypes } = declaration
+  const { keys, isUnique, isSparse, partialFilter, fieldTypes, expireAfterSeconds } = declaration
   if (!isPlainObject(keys) || Object.keys(keys).length === 0) {
     problems.push('`keys` names no field')
   } else {
@@ -48,7 +48,16 @@ export const problemsOfTheDeclaration = (declaration) => {
   if (fieldTypes !== undefined && !isPlainObject(fieldTypes)) {
     problems.push('`fieldTypes` is not an object')
   }
-  const knownNames = ['keys', 'isUnique', 'isSparse', 'partialFilter', 'fieldTypes']
+  // A TTL index: MongoDB deletes a row this long after the date its one field holds. It ignores a date that shares its index with another field.
+  if (expireAfterSeconds !== undefined) {
+    if (!Number.isInteger(expireAfterSeconds) || expireAfterSeconds < 0) {
+      problems.push('`expireAfterSeconds` is not a whole number of seconds')
+    }
+    if (isPlainObject(keys) && Object.keys(keys).length !== 1) {
+      problems.push('an index that deletes old rows has exactly one field')
+    }
+  }
+  const knownNames = ['keys', 'isUnique', 'isSparse', 'partialFilter', 'fieldTypes', 'expireAfterSeconds']
   Object.keys(declaration).filter((name) => !knownNames.includes(name)).forEach((name) => problems.push(`\`${name}\` is not an option of an ensured index`))
   return problems
 }
@@ -70,7 +79,7 @@ const storageFilterFrom = (filter, storageNameOf) => Object.fromEntries(Object.e
  * @param {object} props
  * @param {string} props.className
  * @param {string} props.name
- * @param {any} props.declaration - `{ keys, isUnique?, isSparse?, partialFilter?, fieldTypes? }`
+ * @param {any} props.declaration - `{ keys, isUnique?, isSparse?, partialFilter?, fieldTypes?, expireAfterSeconds? }`
  * @param {Record<string, any>} [props.declaredFields] - the class's fields, from its schema.
  * @param {(className: string, fieldName: string, schema: { fields: Record<string, any> }) => string} props.transformKey - Parse's.
  * @returns {{ keys: Record<string, number>, options: Record<string, any> }}
@@ -83,7 +92,7 @@ export const storageIndexFrom = ({ className, name, declaration, declaredFields 
   if (problems.length > 0) {
     throw new Error(`the ensured index ${className}.${name} cannot be made: ${problems.join('; ')}`)
   }
-  const { keys, isUnique = false, partialFilter, fieldTypes = {} } = declaration
+  const { keys, isUnique = false, partialFilter, fieldTypes = {}, expireAfterSeconds } = declaration
   const isSparse = declaration.isSparse ?? partialFilter === undefined
   const schema = { fields: { ...declaredFields, ...fieldTypes } }
   /** @param {string} fieldName */
@@ -101,6 +110,7 @@ export const storageIndexFrom = ({ className, name, declaration, declaredFields 
       background: true,
       ...(isSparse ? { sparse: true } : {}),
       ...(isUnique ? { unique: true } : {}),
+      ...(expireAfterSeconds !== undefined ? { expireAfterSeconds } : {}),
       ...(partialFilter ? { partialFilterExpression: storageFilterFrom(partialFilter, storageNameOf) } : {}),
     },
   }

@@ -66,11 +66,12 @@ export const createIndexes = ({
    * @param {boolean} [props.isUnique]
    * @param {boolean} [props.isSparse] - rows without the field left out; true unless a `partialFilter` is given.
    * @param {Record<string, any>} [props.partialFilter] - only the rows matching it, field names as in `keys`.
+   * @param {number} [props.expireAfterSeconds] - MongoDB deletes each row this long after the date in its one key.
    * @param {Record<string, any>} [props.fieldTypes] - the type of a field the class's schema does not declare (`{ type: 'Pointer', targetClass }`).
    * @returns {Promise<{ isEnsured: boolean, className: string, name: string, reason?: string }>}
    */
-  const ensure = async ({ className, name, keys, isUnique, isSparse, partialFilter, fieldTypes }) => {
-    const declaration = Object.fromEntries(Object.entries({ keys, isUnique, isSparse, partialFilter, fieldTypes }).filter(([, value]) => value !== undefined))
+  const ensure = async ({ className, name, keys, isUnique, isSparse, partialFilter, fieldTypes, expireAfterSeconds }) => {
+    const declaration = Object.fromEntries(Object.entries({ keys, isUnique, isSparse, partialFilter, fieldTypes, expireAfterSeconds }).filter(([, value]) => value !== undefined))
     try {
       const transformKey = await loadTransformKey()
       const storageIndex = storageIndexFrom({ className, name, declaration, declaredFields: declaredFieldsOf(className), transformKey })

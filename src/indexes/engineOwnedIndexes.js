@@ -11,12 +11,33 @@
 // a field (`<storage field>_1`), unique and sparse like those, so an index someone already made by hand or through
 // Parse is found identical and left as it is. Session tokens are random (`r:` and 32 characters), so the unique build
 // cannot meet duplicates; if it ever did, the index is not made and the log says why (MongoDB code 11000).
+//
+// The others (2026-12-31): each was a collection scan too.
+//   - refreshTokenHash, previousRefreshTokenHash: @servable/server's refreshSessionTokens.js reads one, then the other.
+//   - user + installationId: at each new session Parse deletes the person's others on the same device (RestWrite.js,
+//     destroyDuplicatedSessions).
+//   - expiresAt: MongoDB deletes a session once it has ended. Nothing did before, and a refresh went on renewing the
+//     tokens of an ended one. The session-user cache never keeps a session past its `expiresAt`, so it need not be told.
+//   - _Installation.installationId: read at each sign-in. Not unique: rows from before may share one.
 
 export const ENGINE_OWNED_ENSURED_INDEXES = [
   {
     className: '_Session',
     ensuredIndexes: {
       _session_token_1: { keys: { sessionToken: 1 }, isUnique: true },
+      refreshTokenHash_1: { keys: { refreshTokenHash: 1 } },
+      previousRefreshTokenHash_1: { keys: { previousRefreshTokenHash: 1 } },
+      _p_user_1_installationId_1: {
+        keys: { user: 1, installationId: 1 },
+        fieldTypes: { user: { type: 'Pointer', targetClass: '_User' } },
+      },
+      expiresAt_1: { keys: { expiresAt: 1 }, expireAfterSeconds: 0 },
+    },
+  },
+  {
+    className: '_Installation',
+    ensuredIndexes: {
+      installationId_1: { keys: { installationId: 1 } },
     },
   },
 ]
